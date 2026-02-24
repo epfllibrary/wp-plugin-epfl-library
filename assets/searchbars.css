@@ -81,7 +81,10 @@
   overflow: hidden;
   margin-left: 1px;
   height: 52px;
-  padding: 0 18px;
+  flex: 0 0 auto;
+  width: 42px;
+  min-width: 42px;
+  padding: 0;
   border-radius: 0 3px 3px 0;
   border: 1px solid rgba(0,0,0,0.15);
   color: #ffffff;
@@ -165,6 +168,40 @@
 }
 
 /* ------------------------------------------
+   Infoscience-specific: select dropdown
+   ------------------------------------------ */
+#infosciencebar .epfl-select {
+  border: none;
+  height: 52px;
+  padding: 0 12px;
+  border-radius: 0px 3px 3px 0px;
+  background: #ffffff;
+  color: #000;
+  max-width: 220px;       /* desktop: prevent select from being too wide */
+  font-size: 0.95rem;     /* slightly smaller font for select */
+  line-height: 1.1;       /* reduce line height to better vertically center options */
+}
+
+/* Vertical divider inside Infoscience search bar */
+#infosciencebar .epfl-select {
+  border: none;
+  height: 52px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #000;
+  border-left: 1px solid rgba(0, 0, 0, 0.08); /* divider */
+  border-radius: 0;
+  max-width: 220px;
+}
+
+/* When select is present, input should not have left rounded corners */
+#infosciencebar .epfl-select + .epfl-input {
+  border-radius: 0;          /* middle element */
+}
+
+/* Ensure button keeps right rounded corners (already the case) */
+
+/* ------------------------------------------
    Responsive adjustments
    ------------------------------------------ */
 #searchbar .form-row,
@@ -182,17 +219,56 @@
     justify-content: flex-start; /* Tablet/mobile: links aligned left */
     margin-top: 0px;
   }
-      #searchbar .epfl-searchbar-inner {
+  #searchbar .epfl-searchbar-inner {
         padding-bottom: 0px
     }
 }
 
-@media (max-width: 767px) { /* < lg */
+@media (max-width: 767px) { /* < md */
   #infosciencebar .epfl-links {
     justify-content: flex-start; /* mobile: links aligned left */
     margin-top: 0px;
   }
-      #infosciencebar .epfl-searchbar-inner {
+  #infosciencebar .epfl-searchbar-inner {
         padding-bottom: 0px
-    }
+  }
+
+  /* Mobile: transform select into a compact icon-only dropdown */
+  #infosciencebar .epfl-select {
+    width: 46px;
+    min-width: 46px;
+    max-width: 46px;
+    height: 52px;
+
+    padding: 0;              /* no padding so the background centers well */
+    font-size: 0;            /* hides the selected label */
+    line-height: 52px;       /* keeps native control height stable */
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    background-color: #ffffff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 16px;
+
+    border: none;
+    border-left: 1px solid rgba(0,0,0,0.15);
+    border-right: 1px solid rgba(0,0,0,0.15);
+    border-radius: 0;
+  }
+
+  /* Ensure options remain readable */
+  #infosciencebar .epfl-select option {
+    font-size: 1rem; /* restores readable option text */
+    color: #000;
+  }
+
+  /* Ensure input text can be readable on mobile */
+  #searchbar .epfl-input,
+  #infosciencebar .epfl-input {
+    font-size: 0.875rem;
+  }
 }

@@ -7,13 +7,24 @@
  * Version: 2.1
  * Author: Sylvain VUILLEUMIER
  * Author URI: https://people.epfl.ch/sylvain.vuilleumier
- * License: GPL v2 or later
- * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * License: GPL-3.0-only
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  *
- * Architecture (simple):
- * - PHP (this file): generates the HTML and determines whether the search bar
- *   should exist on the current page.
- * - JS (assets/searchbars.js): handles the final DOM placement and form
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 3 only,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License version 3 for more details.
+ *
+ * ------------------------------------------------------------
+ * Architecture (simple)
+ * ------------------------------------------------------------
+ * - PHP (this file): generates the HTML and decides whether the
+ *   search bar should appear on the page.
+ * - JS (assets/searchbars.js): handles DOM placement and form
  *   redirections on submit.
  */
 
@@ -197,19 +208,25 @@ HTML;
 function epfl_library_plugins_infosciencebox_html(string $lang): string {
     // Textes FR par défaut.
     $trad = array(
-        'search_barcontent' => 'Rechercher dans les travaux académiques de l’EPFL',
+        'search_barcontent' => 'Rechercher sur Infoscience',
         'lang'              => 'fr',
         'aide_message'      => 'Aide',
         'aide_url'          => 'https://go.epfl.ch/aide-infoscience',
+        'config_researchoutputs_label' => 'Travaux académiques',
+        'config_orgunit_label'         => 'Unités EPFL',
+        'config_person_label'          => 'Membres EPFL ',
     );
 
     // English variant.
     if ($lang === 'en') {
         $trad = array(
-            'search_barcontent' => 'Search EPFL academic publications',
+            'search_barcontent' => 'Search on Infoscience',
             'lang'              => 'en',
             'aide_message'      => 'Help',
             'aide_url'          => 'https://go.epfl.ch/help-infoscience',
+            'config_researchoutputs_label' => 'Scholarly Works',
+            'config_orgunit_label'         => 'EPFL Units',
+            'config_person_label'          => 'EPFL people',
         );
     }
 
@@ -218,6 +235,9 @@ function epfl_library_plugins_infosciencebox_html(string $lang): string {
     $placeholder = esc_attr($trad['search_barcontent']);
     $aide_url    = esc_url($trad['aide_url']);
     $aide_msg    = esc_html($trad['aide_message']);
+    $config_researchoutputs_label = esc_html($trad['config_researchoutputs_label']);
+    $config_person_label          = esc_html($trad['config_person_label']);
+    $config_orgunit_label         = esc_html($trad['config_orgunit_label']);
 
     return <<<HTML
 <div class="container rounded-sm mb-5" id="infosciencebar" data-lang="{$lang_attr}">
@@ -235,6 +255,14 @@ function epfl_library_plugins_infosciencebox_html(string $lang): string {
               placeholder="{$placeholder}"
               aria-label="{$placeholder}"
             />
+
+            <label class="sr-only" for="infoscience_configuration">Search category</label>
+            <select id="infoscience_configuration" class="epfl-select" aria-label="Search category">
+              <option value="researchoutputs">{$config_researchoutputs_label}</option>
+              <option value="person">{$config_person_label}</option>
+              <option value="orgunit">{$config_orgunit_label}</option>
+            </select>
+
             <button type="submit" class="epfl-search-button" aria-label="Search">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M21 21l-4.3-4.3m1.8-5.2a7 7 0 11-14 0 7 7 0 0114 0z"

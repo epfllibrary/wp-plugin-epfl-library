@@ -28,9 +28,12 @@
     return result;
   }
 
-  function buildInfoscienceUrl(query, lang) {
+  function buildInfoscienceUrl(query, configuration, lang) {
+    var config = configuration || "researchoutputs";
+
     var result =
-      "https://infoscience.epfl.ch/search?spc.page=1&configuration=researchoutputs" +
+      "https://infoscience.epfl.ch/search?spc.page=1" +
+      "&configuration=" + encodeURIComponent(config) +
       "&lang=" + encodeURIComponent(lang);
 
     if (query && query.length > 0) {
@@ -88,8 +91,9 @@
       $info.on("submit", "form[name='infoscience']", function (e) {
         e.preventDefault();
         var query = $("#infoscience_querytext").val() || "";
+        var configuration = $("#infoscience_configuration").val() || "researchoutputs";
         var lang = $info.data("lang") || "fr";
-        window.open(buildInfoscienceUrl(query, lang));
+        window.open(buildInfoscienceUrl(query, configuration, lang));
       });
     }
   });
