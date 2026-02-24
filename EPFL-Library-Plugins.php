@@ -1,280 +1,291 @@
 <?php
+/**
+ * Plugin Name: EPFL Library Plugins
+ * Description:
+ *   1) Automatically inserts a BEAST search bar on Library pages.
+ *   2) Automatically inserts an Infoscience search bar on Infoscience pages.
+ * Version: 2.1
+ * Author: Sylvain VUILLEUMIER
+ * Author URI: https://people.epfl.ch/sylvain.vuilleumier
+ * License: GPL v2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ *
+ * Architecture (simple):
+ * - PHP (this file): generates the HTML and determines whether the search bar
+ *   should exist on the current page.
+ * - JS (assets/searchbars.js): handles the final DOM placement and form
+ *   redirections on submit.
+ */
 
-/*
-Plugin Name: EPFL Library Plugins
-Plugin URI:
-Description:
-    1: Automatically inserts the Beast box in the Library pages
-Version: 2.0
-Author: Sylvain VUILLEUMIER
-Author URI: https://people.epfl.ch/sylvain.vuilleumier
-License: Copyright (c) 2020 Ecole Polytechnique Federale de Lausanne, Switzerland
-*/
+// Security: prevent direct access to the file.
+defined('ABSPATH') || exit;
 
-function external_content_urlExists($url)
-{
-    $handle = curl_init($url);
-    curl_setopt($handle, CURLOPT_RETURNTRANSFER, TRUE);
+/**
+ * Plugin constants (maintenance).
+ */
+define('EPFL_LIBRARY_PLUGINS_VERSION', '2.1');
 
-    $response = curl_exec($handle);
-    $httpCode = curl_getinfo($handle, CURLINFO_HTTP_CODE);
+// Post meta used to hide the search bar.
+// "hide_beastbox" = legacy name (backward compatibility)
+// "hide_searchbar" = recommended name
+define('EPFL_LIBRARY_PLUGINS_META_HIDE', 'hide_beastbox');
+define('EPFL_LIBRARY_PLUGINS_META_HIDE_NEW', 'hide_searchbar');
 
-    if ($httpCode >= 200 && $httpCode <= 400) {
-        return true;
-    } else {
-        return false;
-    }
-    curl_close($handle);
+// Determine current language.
+// Uses Polylang if available, otherwise defaults to "fr".
+function epfl_library_plugins_current_lang(): string {
+    return function_exists('pll_current_language') ? (string) pll_current_language() : 'fr';
 }
 
-function get_beastbox_content($lang){
 /**
-* Return the HTML to display the beastbox
-* Jquery and Boostrap are required
-*
-* @param string $lang "en" or "fr". Default value is "fr".
-* @return html template
-*/
-    //<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" integrity="sha384-zCbKRCUGaJDkqS1kPbPd7TveP5iyJE0EjAuZQTgFLD2ylzuqKfdKlfG/eSrtxUkn" crossorigin="anonymous">
-    //<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-    $trad = array(
-      "search_barcontent" => "Chercher dans le catalogue BEAST",
-      "bibepfl" => "Bibliothèque de l\"EPFL",
-      "lang" => "fr",
-      "inscrire_message" => "Inscription",
-      "inscrire_url" => "https://go.epfl.ch/inscrire",
-      "compte_lecteur_message" => "Mon compte",
-      "compte_lecteur_url" => "https://go.epfl.ch/beast-compte",
-      "nouveautes_message" => "Nouveautés",
-      "nouveautes_url" => "https://go.epfl.ch/acquisitions"
+ * Indicates whether the search bar should be hidden.
+ *
+ * Compatibility:
+ * - hide_beastbox  → legacy name (historical)
+ * - hide_searchbar → recommended name
+ */
+function epfl_library_plugins_is_hidden(int $post_id): bool {
+
+    // Legacy meta (backward compatibility)
+    $hide_old = get_post_meta($post_id, EPFL_LIBRARY_PLUGINS_META_HIDE, true);
+
+    // New recommended meta
+    $hide_new = get_post_meta($post_id, EPFL_LIBRARY_PLUGINS_META_HIDE_NEW, true);
+
+    // If either meta is set → hide the search bar
+    return !empty($hide_old) || !empty($hide_new);
+}
+
+/**
+ * Load assets (CSS/JS) only on the frontend and only
+ * when the search bar is expected to be displayed.
+ */
+function epfl_library_plugins_enqueue_assets(): void {
+    // Do nothing in admin or feeds.
+    if (is_admin() || is_feed()) {
+        return;
+    }
+
+    $post_id = (int) get_queried_object_id();
+    if ($post_id <= 0) {
+        return;
+    }
+
+    // If the "hide_beastbox" meta is present, the search bar is not displayed
+    // → therefore assets are not loaded.
+    if (epfl_library_plugins_is_hidden($post_id)) {
+        return;
+    }
+
+    $base_url = plugin_dir_url(__FILE__);
+
+    wp_enqueue_style(
+        'epfl-library-searchbars',
+        $base_url . 'assets/searchbars.css',
+        array(),
+        EPFL_LIBRARY_PLUGINS_VERSION
     );
-	if ($lang == 'en'){
-		$trad = array(
-      "search_barcontent" => "Search in the BEAST catalog",
-      "bibepfl" => "EPFL Library",
-      "lang" => "en",
-      "inscrire_message" => "Registration",
-      "inscrire_url" => "https://go.epfl.ch/registration",
-      "compte_lecteur_message" => "My acccount",
-      "compte_lecteur_url" => "https://go.epfl.ch/beast-account",
-      "nouveautes_message" => "New acquisitions",
-      "nouveautes_url" => "https://go.epfl.ch/new-acquisitions"
-		);
-	}
 
-    $beastbox_content = <<<HTML
+    wp_enqueue_script(
+        'epfl-library-beastbox',
+        $base_url . 'assets/searchbars.js',
+        array('jquery'),
+        EPFL_LIBRARY_PLUGINS_VERSION,
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'epfl_library_plugins_enqueue_assets');
 
+/**
+ * IMPORTANT NOTE (clarity):
+ *
+ * The final placement of the search bar is NOT handled in PHP.
+ *
+ * → The HTML is injected into the WordPress content by this PHP plugin.
+ * → The actual placement in the page (e.g., before .hero, otherwise before .entry-title)
+ *   is handled on the frontend by assets/searchbars.js (jQuery).
+ *
+ * This avoids tight coupling with the WordPress theme in PHP.
+ */
 
-    <style>
+/**
+ * Returns the HTML for the BEAST search bar.
+ */
+function epfl_library_plugins_beastbox_html(string $lang): string {
+    // Default French texts.
+    $trad = array(
+        'search_barcontent'       => 'Chercher dans le catalogue BEAST',
+        'lang'                    => 'fr',
+        'inscrire_message'        => 'Inscription',
+        'inscrire_url'            => 'https://go.epfl.ch/inscrire',
+        'compte_lecteur_message'  => 'Mon compte',
+        'compte_lecteur_url'      => 'https://go.epfl.ch/beast-compte',
+    );
 
-    /*==================== CSS ====================*/
-
-    #searchbar {
-      background-color: #FF0000;
-      padding: 15px 20px 15px 20px;
-      border-radius: 5px!important;
-      margin-bottom: 20px;
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-    }
-    #searchbar label {
-      position: absolute;
-      top: 15px;
-      width: 30px;
-      height: 30px;
-      color: white;
-      margin: 0 auto;
-    }
-    /* Ajouter la loupe dans la barre de recherche */
-    #searchbar label:before {
-      content: "";
-      position: absolute;
-      left: 10px;
-      top: 0;
-      bottom: 0;
-      width: 20px;
-      /*background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25' height='25' viewBox='0 0 25 25' fill-rule='evenodd'%3E%3Cpath d='M16.036 18.455l2.404-2.405 5.586 5.587-2.404 2.404zM8.5 2C12.1 2 15 4.9 15 8.5S12.1 15 8.5 15 2 12.1 2 8.5 4.9 2 8.5 2zm0-2C3.8 0 0 3.8 0 8.5S3.8 17 8.5 17 17 13.2 17 8.5 13.2 0 8.5 0zM15 16a1 1 0 1 1 2 0 1 1 0 1 1-2 0'%3E%3C/path%3E%3C/svg%3E") center / contain no-repeat;*/
-      background-image: url("data:image/svg+xml,%3Csvg id='searchbutton' width='100%25' height='100%25' viewbox='0 0 24 24' y='264' style='transform:scale(-1,1)' xmlns='http://www.w3.org/2000/svg' fit='' preserveaspectratio='xMidYMid meet' focusable='false'%3E%3Cpath d='M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z'%3E%3C/path%3E%3C/svg%3E");
-      opacity: .7;
+    // English variant.
+    if ($lang === 'en') {
+        $trad = array(
+            'search_barcontent'       => 'Search in the BEAST catalog',
+            'lang'                    => 'en',
+            'inscrire_message'        => 'Registration',
+            'inscrire_url'            => 'https://go.epfl.ch/registration',
+            'compte_lecteur_message'  => 'My account',
+            'compte_lecteur_url'      => 'https://go.epfl.ch/beast-account',
+        );
     }
 
-    /* Contenu de la barre de recherche */
-    #searchbar input {
-        padding-left: 3rem;
-        height: 50px;
-    }
+    // Escaping.
+    $lang_attr   = esc_attr($trad['lang']);
+    $placeholder = esc_attr($trad['search_barcontent']);
 
-    /*Supprime la marge du bas de la barre de recherche */
-    #searchbar form,
-    .form-group{
-        margin-bottom: 0;
-        width: 100%;
-    }
+    $inscrire_url     = esc_url($trad['inscrire_url']);
+    $inscrire_message = esc_html($trad['inscrire_message']);
 
-    #searchbar select:hover {
-        color: red;
-        cursor: pointer;
-    }
-    #searchbar select option {
-        color: black;
-    }
-    #searchbar select:option {
-        transition: .2s;
-    }
+    $compte_url     = esc_url($trad['compte_lecteur_url']);
+    $compte_message = esc_html($trad['compte_lecteur_message']);
 
-    /* Défini la largeur de la barre de recherche */
-    .searchbar_div {
-        width: 100%;
-    }
-
-    select#tab {
-      height: 50px!important;
-    }
-
-    .ico {
-        top : 5px;
-        width: 30px;
-        height: 30px;
-        fill: white;
-    }
-
-    .menuBEAST {
-      padding-left: 0;
-      padding-right: 1%;
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-    }
-
-    .menuBEAST a {
-      color: white;
-      font-weight: 500;
-      padding: 10px 15px;
-    }
-    .menuBEAST a:active {
-      text-decoration-color: white;
-    }
-
-    .menuBEAST a:hover {
-      text-decoration-color: white;
-    }
-
-    form,
-    .form-group {
-      margin-bottom: 0;
-    }
-
-    /* ===== DIFFERENTS MEDIA QUERIES ===== */
-    @media (max-width: 991px){
-        #searchbar {
-          padding-bottom: 0;
-        }
-        #searchbar a {
-            text-align: center;
-            padding: 15px 5px;
-        }
-    }
-    </style>
-
-    <script>
-    function redirect_to_Beast(){
-
-      var query = $("#querytext").val();
-      var tab = "epfl";
-      //var tab = $("#tab").val(); // On ne tient plus compte du choix du profil de recherche
-      var lang = "$trad[lang]";
-      switch(tab) {
-          case "epfl":
-            tab = "41SLSP_EPF_MyInst_and_CI";
-            search_scope = "MyInst_and_CI";
-            break;
-          case "swisscovery":
-            tab = "41SLSP_EPF_DN_CI";
-            search_scope = "DN_and_CI";
-            break;
-          case "swisscovery plus":
-            tab = "DN_and_CI_unfiltered";
-            search_scope = "DN_and_CI_unfiltered";
-            break;
-      }
-
-      var result = "https://epfl.swisscovery.slsp.ch/discovery/search?"+ "tab=" + tab + "&search_scope=" + search_scope + "&vid=41SLSP_EPF:prod&lang=" + lang + "&facet=rtype,exclude,reviews,lk";
-      if (query.length > 0){
-          result += "&query=any,contains," +  encodeURIComponent(query);
-      }
-      window.open(result);
-  };
-  </script>
-
-<div class="container rounded-sm mb-5" id="searchbar">
-    <form name="beast" method="get" action="javascript:redirect_to_Beast();">
-      <div class="form-group">
-        <div class="form-row">
-          <div class="col-12 col-lg-6">
-            <label></label>
-            <input type="text" class="form-control mr-2" id="querytext" name="querytext" placeholder="$trad[search_barcontent]" />
-          </div>
-          <div class="col-12 col-lg-6 menuBEAST">
-              <a href="$trad[inscrire_url]">$trad[inscrire_message]</a>
-              <a href="$trad[compte_lecteur_url]">$trad[compte_lecteur_message]</a>
-              <a href="$trad[nouveautes_url]">$trad[nouveautes_message]</a>
-          </div>
-          <!--
-          <select class="custom-select col-md-3 d-none d-md-block" id="tab" name="tab">
-            <option selected value="epfl">EPFL</option>
-            <option value="swisscovery">swisscovery</option>
-            <option value="swisscovery plus">swisscovery plus</option>
-          </select>
-          <div class="ico col-md-1 col-2 text-left">
-            <a onclick="this.closest('form').submit();return false;" style="cursor:pointer">
-              <svg id="searchbutton" width="100%" height="100%" viewbox="0 0 24 24" y="264" style="transform:scale(-1,1)" xmlns="http://www.w3.org/2000/svg" fit="" preserveaspectratio="xMidYMid meet" focusable="false">
-                <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"></path>
+	// HTML (heredoc syntax for readability).
+    $html = <<<HTML
+<div class="container rounded-sm mb-5" id="searchbar" data-lang="{$lang_attr}">
+  <div class="epfl-searchbar-inner">
+    <form name="beast" method="get" action="">
+      <div class="form-row align-items-center">
+        <div class="col-12 col-lg-8">
+          <div class="epfl-input-group">
+            <label class="sr-only" for="querytext">Search</label>
+            <input
+              type="text"
+              class="epfl-input"
+              id="querytext"
+              name="querytext"
+              placeholder="{$placeholder}"
+              aria-label="{$placeholder}"
+            />
+            <button type="submit" class="epfl-search-button" aria-label="Search">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M21 21l-4.3-4.3m1.8-5.2a7 7 0 11-14 0 7 7 0 0114 0z"
+                      stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
               </svg>
-            </a>
+            </button>
           </div>
-          -->
+        </div>
+
+        <div class="col-12 col-lg-4">
+          <div class="epfl-links">
+            <a href="{$inscrire_url}">{$inscrire_message}</a>
+            <a href="{$compte_url}">{$compte_message}</a>
+          </div>
         </div>
       </div>
     </form>
   </div>
-
+</div>
 HTML;
 
-    return $beastbox_content;
+    /*
+     * Lien "Nouveautés" (désactivé volontairement)
+     * FR: <a href="https://go.epfl.ch/acquisitions">Nouveautés</a>
+     * EN: <a href="https://go.epfl.ch/new-acquisitions">New acquisitions</a>
+     */
+
+    return $html;
 }
 
-function insert_beastbox($content) {
+/**
+ * Returns the HTML for the Infoscience search bar.
+ */
+function epfl_library_plugins_infosciencebox_html(string $lang): string {
+    // Textes FR par défaut.
+    $trad = array(
+        'search_barcontent' => 'Rechercher dans les travaux académiques de l’EPFL',
+        'lang'              => 'fr',
+        'aide_message'      => 'Aide',
+        'aide_url'          => 'https://go.epfl.ch/aide-infoscience',
+    );
 
-	// Specific Custom Fields
-	$hide_beastbox = get_post_meta( get_the_ID(), 'hide_beastbox', true );
+    // English variant.
+    if ($lang === 'en') {
+        $trad = array(
+            'search_barcontent' => 'Search EPFL academic publications',
+            'lang'              => 'en',
+            'aide_message'      => 'Help',
+            'aide_url'          => 'https://go.epfl.ch/help-infoscience',
+        );
+    }
 
-	if (( $hide_beastbox == "") && (!(is_admin()))) {
+    // Escaping.
+    $lang_attr   = esc_attr($trad['lang']);
+    $placeholder = esc_attr($trad['search_barcontent']);
+    $aide_url    = esc_url($trad['aide_url']);
+    $aide_msg    = esc_html($trad['aide_message']);
 
-		if (function_exists('pll_current_language')) {
-			if ( pll_current_language() == 'fr' ) {
-				$content .= get_beastbox_content("fr") ;
-			}
-			else {
-				$content .= get_beastbox_content("en");
-			}
-		}
-		// Default French
-		else {
-			$content .= get_beastbox_content("fr");
-		}
-	}
-	return $content . "<script>
-		if ($('.hero').length) {
-			$('#searchbar').insertBefore('.hero');
-		}
-		else {
-			$('#searchbar').insertBefore('.entry-title')
-		}
-		</script>";
+    return <<<HTML
+<div class="container rounded-sm mb-5" id="infosciencebar" data-lang="{$lang_attr}">
+  <div class="epfl-searchbar-inner">
+    <form name="infoscience" method="get" action="">
+      <div class="form-row align-items-center">
+        <div class="col-sm-12 col-md-11 col-lg-11">
+          <div class="epfl-input-group">
+            <label class="sr-only" for="infoscience_querytext">Search</label>
+            <input
+              type="text"
+              class="epfl-input"
+              id="infoscience_querytext"
+              name="query"
+              placeholder="{$placeholder}"
+              aria-label="{$placeholder}"
+            />
+            <button type="submit" class="epfl-search-button" aria-label="Search">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M21 21l-4.3-4.3m1.8-5.2a7 7 0 11-14 0 7 7 0 0114 0z"
+                      stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="col-sm-12 col-md-1 col-lg-1">
+          <div class="epfl-links">
+            <a href="{$aide_url}">{$aide_msg}</a>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+HTML;
 }
 
-add_action( 'the_content', 'insert_beastbox' );
+/**
+ * Appends the search bar at the end of the content.
+ * - If the URL contains "infoscience" → add Infoscience search bar.
+ * - Otherwise → add BEAST search bar.
+ */
+function epfl_library_plugins_insert_searchbox(string $content): string {
+    if (is_admin() || is_feed()) {
+        return $content;
+    }
 
+    $post_id = (int) get_the_ID();
+    if ($post_id <= 0) {
+        return $content;
+    }
 
-?>
+    if (epfl_library_plugins_is_hidden($post_id)) {
+        return $content;
+    }
+
+    $lang = epfl_library_plugins_current_lang();
+
+    global $wp;
+    $current_path = isset($wp->request) ? (string) $wp->request : '';
+
+    // Main condition. If the URL contains "infoscience" → add Infoscience search bar.
+    if (strpos($current_path, 'infoscience') !== false) {
+        return $content . epfl_library_plugins_infosciencebox_html($lang);
+    }
+
+    // Otherwise → default to BEAST search bar.
+    return $content . epfl_library_plugins_beastbox_html($lang);
+}
+add_filter('the_content', 'epfl_library_plugins_insert_searchbox');
