@@ -8,6 +8,15 @@
    *
    * Important: the search bar HTML is generated server-side by the WordPress plugin (PHP).
    */
+  function trackSearchEvent(type, configuration) {
+    if (typeof gtag === "function") {
+      // console.log("Search tracked:", type, configuration);
+      gtag("event", "library_searchbox", {
+        search_type: type,
+        search_category: configuration || undefined
+      });
+    }
+  }
 
   function buildBeastUrl(query, lang) {
     var tab = "41SLSP_EPF_MyInst_and_CI";
@@ -82,6 +91,7 @@
         e.preventDefault();
         var query = $("#querytext").val() || "";
         var lang = $beast.data("lang") || "fr";
+        trackSearchEvent("beast_box");
         window.open(buildBeastUrl(query, lang));
       });
     }
@@ -93,6 +103,7 @@
         var query = $("#infoscience_querytext").val() || "";
         var configuration = $("#infoscience_configuration").val() || "researchoutputs";
         var lang = $info.data("lang") || "fr";
+        trackSearchEvent("infoscience_box", configuration);
         window.open(buildInfoscienceUrl(query, configuration, lang));
       });
     }

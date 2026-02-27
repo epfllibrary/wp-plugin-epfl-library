@@ -4,7 +4,7 @@
  * Description:
  *   1) Automatically inserts a BEAST search bar on Library pages.
  *   2) Automatically inserts an Infoscience search bar on Infoscience pages.
- * Version: 2.1
+ * Version: 3.0
  * Author: Sylvain VUILLEUMIER
  * Author URI: https://people.epfl.ch/sylvain.vuilleumier
  * License: GPL-3.0-only
@@ -34,7 +34,7 @@ defined('ABSPATH') || exit;
 /**
  * Plugin constants (maintenance).
  */
-define('EPFL_LIBRARY_PLUGINS_VERSION', '2.1');
+define('EPFL_LIBRARY_PLUGINS_VERSION', '3.0');
 
 // Post meta used to hide the search bar.
 // "hide_beastbox" = legacy name (backward compatibility)
